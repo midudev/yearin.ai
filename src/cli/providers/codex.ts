@@ -1,8 +1,9 @@
-// OpenAI Codex CLI: $CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl and history.jsonl.
+// OpenAI Codex CLI: $CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl (Codex compresses older ones to .jsonl.zst)
+// and history.jsonl.
 import { join } from "node:path";
 import { Collector, projectKey, type Usage } from "../collector.ts";
 import { eachJSONL, exists, home, isInjected, textOf, walk, type FileTask } from "../fsutil.ts";
-import { eachLine } from "../lines.ts";
+import { eachLine, eachZstdLine } from "../lines.ts";
 import type { Provider } from "./types.ts";
 
 const root = () => process.env.CODEX_HOME || home(".codex");
@@ -27,8 +28,8 @@ const parseArgs = (a: unknown): any => {
   }
 };
 
-function parseFile(file: string, c: Collector) {
-  let session = /([0-9a-f]{8}-[0-9a-f-]{27})\.jsonl$/.exec(file)?.[1] || file;
+async function parseFile(file: string, c: Collector) {
+  let session = /([0-9a-f]{8}-[0-9a-f-]{27})\.jsonl(?:\.zst)?$/.exec(file)?.[1] || file;
   let project = "";
   let model = "";
   let prevTotal = -1;
@@ -38,7 +39,8 @@ function parseFile(file: string, c: Collector) {
   let hasUserEvents = false;
   const counts: [string, number, Usage][] = [];
   const rawPrompts: [number, string][] = [];
-  eachLine(
+  const read = file.endsWith(".zst") ? eachZstdLine : eachLine;
+  await read(
     file,
     // tool outputs and reasoning blobs are most of the bytes and carry nothing we need
     (head) => !head.includes('"function_call_output"') && !head.includes('"custom_tool_call_output"') && !head.includes('"type":"reasoning"') && !head.includes('"type":"world_state"'),
@@ -121,7 +123,9 @@ export const codex: Provider = {
     const r = root();
     const tasks: FileTask[] = [];
     for (const dir of ["sessions", "archived_sessions"]) {
-      for (const f of walk(join(r, dir), (n) => n.endsWith(".jsonl"), from, 5)) tasks.push({ provider: "codex", path: f.path, size: f.size, mtime: f.mtime, group: "codex:" + f.path });
+      // while Codex swaps a rollout between its two forms both can exist: read the plain one
+      const isRollout = (n: string, path: string) => n.endsWith(".jsonl") || (n.endsWith(".jsonl.zst") && !exists(path.slice(0, -4)));
+      for (const f of walk(join(r, dir), isRollout, from, 5)) tasks.push({ provider: "codex", path: f.path, size: f.size, mtime: f.mtime, group: "codex:" + f.path });
     }
     return tasks;
   },

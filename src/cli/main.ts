@@ -345,7 +345,7 @@ async function openBrowser(url: string) {
 
 // entry last: everything above is initialized before main() runs
 if (!isMainThread && workerData?.yearin) {
-  const results = parseFiles(workerData.files, workerData.from, workerData.to, (n) => parentPort!.postMessage({ progress: n }));
+  const results = await parseFiles(workerData.files, workerData.from, workerData.to, (n) => parentPort!.postMessage({ progress: n }));
   parentPort!.postMessage({ results });
 } else {
   main().catch((e) => {

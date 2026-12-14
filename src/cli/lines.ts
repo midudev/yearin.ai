@@ -1,38 +1,34 @@
 // Streaming JSONL reader with bounded memory: a reusable 1 MB buffer per thread, lines classified by their
 // first bytes, and lines nobody wants (tool outputs, file dumps: most of the bytes) skipped without copying.
-import { openSync, readSync, closeSync } from "node:fs";
+import { openSync, readSync, closeSync, createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { createZstdDecompress } from "node:zlib";
 
 const CHUNK = 1 << 20;
 const HEAD = 1536;
 let buf: Buffer | null = null;
 
+type Want = (head: string, length: number) => boolean;
+
 /**
- * Calls `want(head)` with the first bytes of each line (latin1, ≤1.5 KB). When it returns true the whole line
- * is decoded as UTF-8 and handed to `line`.
+ * Splits consecutive chunks of a file into lines. Calls `want(head)` with the first bytes of each line
+ * (latin1, ≤1.5 KB); when it returns true the whole line is decoded as UTF-8 and handed to `line`.
+ * The caller may reuse a chunk's memory once `push` returns.
  */
-export function eachLine(path: string, want: (head: string, length: number) => boolean, line: (text: string) => void) {
-  let fd: number;
-  try {
-    fd = openSync(path, "r");
-  } catch {
-    return;
-  }
-  buf ??= Buffer.allocUnsafe(CHUNK);
+function splitter(want: Want, line: (text: string) => void) {
   // a line that crosses chunk boundaries: either being kept (parts) or being skipped
   let parts: Buffer[] | null = null;
   let partLen = 0;
   let partHead = "";
   let skipping = false;
-  try {
-    for (;;) {
-      const n = readSync(fd, buf, 0, CHUNK, null);
-      if (n <= 0) break;
-      const view = n === CHUNK ? buf : buf.subarray(0, n);
+  return {
+    push(buf: Buffer) {
+      const n = buf.length;
       let pos = 0;
       while (pos < n) {
-        let nl = view.indexOf(10, pos);
-        const end = nl < 0 || nl >= n ? n : nl;
-        const complete = nl >= 0 && nl < n;
+        const nl = buf.indexOf(10, pos);
+        const end = nl < 0 ? n : nl;
+        const complete = nl >= 0;
         if (skipping) {
           if (complete) skipping = false;
         } else if (parts) {
@@ -72,11 +68,41 @@ export function eachLine(path: string, want: (head: string, length: number) => b
         if (!complete) break;
         pos = nl + 1;
       }
+    },
+    end() {
+      if (parts && partLen > 1) {
+        if (want(partHead, partLen)) line((parts.length === 1 ? parts[0] : Buffer.concat(parts, partLen)).toString("utf8"));
+      }
+    },
+  };
+}
+
+export function eachLine(path: string, want: Want, line: (text: string) => void) {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return;
+  }
+  buf ??= Buffer.allocUnsafe(CHUNK);
+  const lines = splitter(want, line);
+  try {
+    for (;;) {
+      const n = readSync(fd, buf, 0, CHUNK, null);
+      if (n <= 0) break;
+      lines.push(buf.subarray(0, n));
     }
-    if (parts && partLen > 1) {
-      if (want(partHead, partLen)) line((parts.length === 1 ? parts[0] : Buffer.concat(parts, partLen)).toString("utf8"));
-    }
+    lines.end();
   } finally {
     closeSync(fd);
   }
+}
+
+/** `eachLine` for a zstd-compressed file, streamed so a large log is never held in memory whole. */
+export async function eachZstdLine(path: string, want: Want, line: (text: string) => void) {
+  const lines = splitter(want, line);
+  await pipeline(createReadStream(path), createZstdDecompress({ chunkSize: CHUNK }), async (chunks) => {
+    for await (const chunk of chunks) lines.push(chunk as Buffer);
+  });
+  lines.end();
 }

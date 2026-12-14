@@ -14,7 +14,7 @@ export const AGENT_NAMES: Record<string, string> = Object.fromEntries(PROVIDERS.
 const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
 
 /** Parses files one by one (inside a worker or inline): one result per file, so each can be cached. */
-export function parseFiles(tasks: { provider: string; path: string; size?: number }[], from: number, to: number, onBytes?: (n: number) => void): [string, Data][] {
+export async function parseFiles(tasks: { provider: string; path: string; size?: number }[], from: number, to: number, onBytes?: (n: number) => void): Promise<[string, Data][]> {
   const out: [string, Data][] = [];
   const states = new Map<string, any>();
   let pending = 0;
@@ -25,7 +25,7 @@ export function parseFiles(tasks: { provider: string; path: string; size?: numbe
     if (st === undefined) states.set(p.id, (st = p.state?.() ?? null));
     const c = new Collector(from, to);
     try {
-      p.parse(t.path, c, st);
+      await p.parse(t.path, c, st);
     } catch {}
     out.push([t.path, c.finish()]);
     pending += t.size || 0;
@@ -134,7 +134,7 @@ export async function collect(from: number, to: number, workerURL: URL | null, c
 
   const jobs: Promise<void>[] = [];
   if (n === 0) {
-    take(parseFiles(tasks, from, to, progress));
+    take(await parseFiles(tasks, from, to, progress));
   } else {
     // largest groups first into the lightest bin
     const bins = Array.from({ length: n }, () => ({ tasks: [] as FileTask[], size: 0 }));
@@ -156,8 +156,10 @@ export async function collect(from: number, to: number, workerURL: URL | null, c
           const fallback = () => {
             if (settled) return;
             settled = true;
-            take(parseFiles(files, from, to, progress));
-            resolve();
+            void parseFiles(files, from, to, progress).then((results) => {
+              take(results);
+              resolve();
+            });
           };
           w.on("message", (m: { progress?: number; results?: [string, Data][] }) => {
             if (m.progress) return progress(m.progress);
