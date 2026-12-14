@@ -1,7 +1,8 @@
 // Builds the npm package (dist/) and the landing page (site/dist/).
 //   bun scripts/build.ts [pkg|site]
 import { existsSync, rmSync, mkdirSync, cpSync, readFileSync, writeFileSync, chmodSync, readdirSync, copyFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 
 const minCSS = (css: string) =>
@@ -19,7 +20,7 @@ const minHTML = (html: string) =>
     .replace(/\n\s+/g, " ")
     .trim();
 
-export const root = new URL("..", import.meta.url).pathname;
+export const root = fileURLToPath(new URL("..", import.meta.url));
 /** where the landing page and the comparison API live (override with SITE_URL / YEARIN_AI_API_URL) */
 export const DEFAULT_SITE = "https://yearin.ai";
 
@@ -186,7 +187,8 @@ export async function buildSite(o: { out?: string; site?: string; minify?: boole
     // hashed entry and chunks live in /c/ so everything JS can be cached forever (see _headers)
     naming: { entry: "c/[name]-[hash].[ext]", chunk: "c/[name]-[hash].[ext]" },
   });
-  const entry = (name: string) => built.outputs.find((x) => x.kind === "entry-point" && x.path.includes("/c/" + name + "-"))!.path.slice(out.length + 1);
+  // output paths use \ on Windows; the HTML needs URL paths
+  const entry = (name: string) => built.outputs.find((x) => x.kind === "entry-point" && x.path.replaceAll(sep, "/").includes("/c/" + name + "-"))!.path.slice(out.length + 1).replaceAll(sep, "/");
   const mainEntry = entry("main");
   const fonts = hashFonts(out);
   rewriteJS(out, fonts);
