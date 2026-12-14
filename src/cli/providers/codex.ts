@@ -2,8 +2,8 @@
 // and history.jsonl.
 import { join } from "node:path";
 import { Collector, projectKey, type Usage } from "../collector.ts";
-import { eachJSONL, exists, home, isInjected, textOf, walk, type FileTask } from "../fsutil.ts";
-import { eachLine, eachZstdLine } from "../lines.ts";
+import { eachJSONL, exists, home, isInjected, NOTES, textOf, walk, type FileTask } from "../fsutil.ts";
+import { canZstd, eachLine, eachZstdLine } from "../lines.ts";
 import type { Provider } from "./types.ts";
 
 const root = () => process.env.CODEX_HOME || home(".codex");
@@ -138,7 +138,11 @@ export const codex: Provider = {
     for (const dir of ["sessions", "archived_sessions"]) {
       // while Codex swaps a rollout between its two forms both can exist: read the plain one
       const isRollout = (n: string, path: string) => n.endsWith(".jsonl") || (n.endsWith(".jsonl.zst") && !exists(path.slice(0, -4)));
-      for (const f of walk(join(r, dir), isRollout, from, 5)) tasks.push({ provider: "codex", path: f.path, size: f.size, mtime: f.mtime, group: "codex:" + f.path });
+      for (const f of walk(join(r, dir), isRollout, from, 5)) {
+        // noted here and not while parsing: workers can't report back to the main thread's notes
+        if (!canZstd && f.path.endsWith(".zst")) NOTES.add("Some Codex history is compressed and was left out: this runtime can't read zstd.");
+        else tasks.push({ provider: "codex", path: f.path, size: f.size, mtime: f.mtime, group: "codex:" + f.path });
+      }
     }
     return tasks;
   },

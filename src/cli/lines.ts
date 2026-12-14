@@ -2,7 +2,7 @@
 // first bytes, and lines nobody wants (tool outputs, file dumps: most of the bytes) skipped without copying.
 import { openSync, readSync, closeSync, createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { createZstdDecompress } from "node:zlib";
+import * as zlib from "node:zlib";
 
 const CHUNK = 1 << 20;
 const HEAD = 1536;
@@ -98,10 +98,13 @@ export function eachLine(path: string, want: Want, line: (text: string) => void)
   }
 }
 
+// a namespace import: runtimes without zstd (older Bun) must still load and read everything else
+export const canZstd = typeof zlib.createZstdDecompress === "function";
+
 /** `eachLine` for a zstd-compressed file, streamed so a large log is never held in memory whole. */
 export async function eachZstdLine(path: string, want: Want, line: (text: string) => void) {
   const lines = splitter(want, line);
-  await pipeline(createReadStream(path), createZstdDecompress({ chunkSize: CHUNK }), async (chunks) => {
+  await pipeline(createReadStream(path), zlib.createZstdDecompress({ chunkSize: CHUNK }), async (chunks) => {
     for await (const chunk of chunks) lines.push(chunk as Buffer);
   });
   lines.end();

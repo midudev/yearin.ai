@@ -3,9 +3,10 @@ import { test, expect } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { zstdCompressSync } from "node:zlib";
+import * as zlib from "node:zlib";
 import { codex } from "../src/cli/providers/codex.ts";
 import { collect } from "../src/cli/collect.ts";
+import { canZstd } from "../src/cli/lines.ts";
 
 const from = new Date(2026, 0, 1).getTime();
 const to = new Date(2027, 0, 1).getTime();
@@ -24,7 +25,7 @@ async function read(files: Record<string, object[]>) {
   mkdirSync(dir, { recursive: true });
   for (const [name, rows] of Object.entries(files)) {
     const text = rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
-    writeFileSync(join(dir, name), name.endsWith(".zst") ? zstdCompressSync(text) : text);
+    writeFileSync(join(dir, name), name.endsWith(".zst") ? zlib.zstdCompressSync(text) : text);
   }
   const previous = process.env.CODEX_HOME;
   process.env.CODEX_HOME = home;
@@ -37,7 +38,7 @@ async function read(files: Record<string, object[]>) {
   }
 }
 
-test("compressed rollouts are counted, once", async () => {
+test.skipIf(!canZstd)("compressed rollouts are counted, once", async () => {
   const data = await read({
     "rollout-a.jsonl.zst": [meta({ id: "a" }), count(100, 100)],
     // the same thread in both forms, as while Codex is rewriting it
@@ -63,7 +64,7 @@ test("a forked thread does not count its parent's history again", async () => {
   const history = [turn("019a0000-0000-7000-8000-000000000002"), said("from the parent"), count(100, 100)];
   const data = await read({
     "rollout-parent.jsonl": [meta({ id: parent }), ...history],
-    "rollout-child.jsonl.zst": [
+    "rollout-child.jsonl": [
       meta({ id: child, forked_from_id: parent }),
       meta({ id: parent }),
       turn("rollout-1"),
