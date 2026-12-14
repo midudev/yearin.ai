@@ -8,6 +8,8 @@ import type { Provider } from "./types.ts";
 
 const root = () => process.env.CODEX_HOME || home(".codex");
 
+const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7/;
+
 const usageOf = (u: any): Usage => {
   const cached = u.cached_input_tokens || 0;
   return {
@@ -37,6 +39,11 @@ async function parseFile(file: string, c: Collector) {
   // token_count totals and raw user messages. One file can hold both.
   let hasRecords = false;
   let hasUserEvents = false;
+  // A forked thread's rollout opens with a copy of its parent's history, which the parent's file already counts.
+  // Thread and turn ids are UUIDv7, so they sort by age: the fork's own turns start at the first one that sorts
+  // after the thread itself (copied turns are older, or carry a placeholder "rollout-N" id). Holds the fork's id
+  // while still reading the copy.
+  let copying = "";
   const rawPrompts: [number, string][] = [];
   const read = file.endsWith(".zst") ? eachZstdLine : eachLine;
   await read(
@@ -52,8 +59,14 @@ async function parseFile(file: string, c: Collector) {
       }
       const p = o.payload || {};
       const t = Date.parse(o.timestamp);
+      if (copying) {
+        if (p.type === "task_started" && UUID7.test(p.turn_id) && p.turn_id > copying) copying = "";
+        // the copy still tells us the model, and the running totals a fork may emit again
+        else if (o.type !== "turn_context" && p.type !== "token_count") return;
+      }
       switch (o.type) {
         case "session_meta":
+          if (p.forked_from_id && UUID7.test(p.id)) copying = p.id;
           if (p.id) session = p.id;
           if (p.cwd) project = projectKey(p.cwd);
           if (p.model) model = p.model;
@@ -75,7 +88,7 @@ async function parseFile(file: string, c: Collector) {
             const last = p.info.last_token_usage;
             // Records arrive before the totals that repeat them, so totals seen before the first record are
             // requests from an older Codex that the file has no record for.
-            if (last && !hasRecords) c.usage("codex", model, t, usageOf(last), { session, project });
+            if (last && !hasRecords && !copying) c.usage("codex", model, t, usageOf(last), { session, project });
           } else if (p.type === "user_message" && typeof p.message === "string") {
             hasUserEvents = true;
             if (!isInjected(p.message)) c.prompt("codex", t, p.message, { session, project });

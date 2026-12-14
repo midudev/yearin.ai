@@ -54,3 +54,28 @@ test("totals from before the first usage record are kept, the ones repeating rec
   });
   expect(data.agents.codex.usage.input).toBe(137);
 });
+
+test("a forked thread does not count its parent's history again", async () => {
+  const parent = "019a0000-0000-7000-8000-000000000001";
+  const child = "019b0000-0000-7000-8000-000000000001";
+  const turn = (id: string) => event({ type: "task_started", turn_id: id });
+  const said = (message: string) => event({ type: "user_message", message });
+  const history = [turn("019a0000-0000-7000-8000-000000000002"), said("from the parent"), count(100, 100)];
+  const data = await read({
+    "rollout-parent.jsonl": [meta({ id: parent }), ...history],
+    "rollout-child.jsonl.zst": [
+      meta({ id: child, forked_from_id: parent }),
+      meta({ id: parent }),
+      turn("rollout-1"),
+      ...history,
+      record(100),
+      turn("019b0000-0000-7000-8000-000000000002"),
+      said("from the fork"),
+      count(100, 100), // the inherited total, emitted again
+      count(105, 5),
+    ],
+  });
+  expect(data.agents.codex.usage.input).toBe(105);
+  expect(data.agents.codex.prompts).toBe(2);
+  expect(data.sessions["codex:" + child].tokens).toBe(5);
+});
