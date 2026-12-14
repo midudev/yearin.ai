@@ -31,7 +31,7 @@
   "homepage": "https://yearin.ai",
   "type": "module",
   "bin": {
-    "yearin.ai": "dist/cli.js"
+    "yearin": "dist/cli.js"
   },
   "files": [
     "dist",
