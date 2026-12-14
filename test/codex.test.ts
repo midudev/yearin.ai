@@ -15,6 +15,7 @@ const meta = (payload: object) => ({ type: "session_meta", timestamp: at, payloa
 const event = (payload: object) => ({ type: "event_msg", timestamp: at, payload });
 const count = (total: number, input: number) =>
   event({ type: "token_count", info: { total_token_usage: { total_tokens: total }, last_token_usage: { input_tokens: input, output_tokens: 0 } } });
+const record = (input: number) => ({ type: "token_usage_record", timestamp: at, payload: { usage: { input_tokens: input, output_tokens: 0 } } });
 
 /** Collects a fresh CODEX_HOME holding these rollouts (names ending in .zst are compressed). */
 async function read(files: Record<string, object[]>) {
@@ -45,4 +46,11 @@ test("compressed rollouts are counted, once", async () => {
   });
   expect(data.agents.codex.usage.input).toBe(120);
   expect(Object.keys(data.sessions).length).toBe(2);
+});
+
+test("totals from before the first usage record are kept, the ones repeating records are not", async () => {
+  const data = await read({
+    "rollout-a.jsonl": [meta({ id: "a" }), count(100, 100), record(30), count(130, 30), record(7), count(137, 7)],
+  });
+  expect(data.agents.codex.usage.input).toBe(137);
 });

@@ -33,11 +33,10 @@ async function parseFile(file: string, c: Collector) {
   let project = "";
   let model = "";
   let prevTotal = -1;
-  // newer Codex writes token_usage_record per response and user_message events; older files only have
-  // token_count totals and raw user messages. Keep the fallbacks until we know which kind this file is.
+  // newer Codex writes token_usage_record per response and user_message events; older ones only have
+  // token_count totals and raw user messages. One file can hold both.
   let hasRecords = false;
   let hasUserEvents = false;
-  const counts: [string, number, Usage][] = [];
   const rawPrompts: [number, string][] = [];
   const read = file.endsWith(".zst") ? eachZstdLine : eachLine;
   await read(
@@ -74,7 +73,9 @@ async function parseFile(file: string, c: Collector) {
             if (typeof total === "number" && total === prevTotal) break;
             if (typeof total === "number") prevTotal = total;
             const last = p.info.last_token_usage;
-            if (last) counts.push([model, t, usageOf(last)]);
+            // Records arrive before the totals that repeat them, so totals seen before the first record are
+            // requests from an older Codex that the file has no record for.
+            if (last && !hasRecords) c.usage("codex", model, t, usageOf(last), { session, project });
           } else if (p.type === "user_message" && typeof p.message === "string") {
             hasUserEvents = true;
             if (!isInjected(p.message)) c.prompt("codex", t, p.message, { session, project });
@@ -98,7 +99,6 @@ async function parseFile(file: string, c: Collector) {
       }
     },
   );
-  if (!hasRecords) for (const [m, t, u] of counts) c.usage("codex", m, t, u, { session, project });
   if (!hasUserEvents) for (const [t, msg] of rawPrompts) c.prompt("codex", t, msg, { session, project });
 }
 
