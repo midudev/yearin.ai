@@ -46,16 +46,48 @@ const cells = grid.map((row) => Array.from(row, (ch) => regions[ch.charCodeAt(0)
 let winners: Board["winners"] = {};
 let tokens = new Map<string, string>();
 let hovered = "";
+let blend = 0;
 function map() {
   c.clearRect(0, 0, canvas.width, canvas.height);
   cells.forEach((row, y) => row.forEach((id, x) => {
     if (!id) return;
-    c.fillStyle = id === hovered ? "#fff" : tint(winners[id]);
-    c.fillRect(x * MAP_CELL, y * MAP_CELL, MAP_CELL - 1, MAP_CELL - 1);
+    const w = winners[id];
+    const px = x * MAP_CELL, py = y * MAP_CELL, sz = MAP_CELL - 1;
+    if (id === hovered) {
+      c.fillStyle = "#fff";
+      c.fillRect(px, py, sz, sz);
+    } else if (w && blend >= 1) {
+      c.fillStyle = tint(w);
+      c.fillRect(px, py, sz, sz);
+    } else {
+      c.fillStyle = "#34343c";
+      c.fillRect(px, py, sz, sz);
+      if (w && blend > 0) {
+        c.globalAlpha = blend;
+        c.fillStyle = tint(w);
+        c.fillRect(px, py, sz, sz);
+        c.globalAlpha = 1;
+      }
+    }
   }));
   const lead = winners[hovered];
   $("#hint").innerHTML = !hovered ? "Point at a country to see its leading agent."
     : `<b>${esc(countryName(hovered))}</b>${lead ? `${logo(lead, 16)}${esc(name(lead))}${tokens.get(hovered) ? ` <small>${tokens.get(hovered)} tokens</small>` : ""}` : "Nobody has shared yet"}`;
+}
+function revealMap() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    blend = 1;
+    map();
+    return;
+  }
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / 420);
+    blend = 1 - (1 - t) ** 3;
+    map();
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 canvas.onpointermove = canvas.onpointerdown = (e) => {
   const box = canvas.getBoundingClientRect();
@@ -104,9 +136,12 @@ interface Row {
   color: string | string[];
 }
 function list(id: string, rows: Row[]) {
-  $(`#${id} .list`).innerHTML = rows.map((r) => `<li><span class="mark">${r.mark}</span><span class="name">${esc(r.name)}</span>
-    <small>${r.note ?? ""}</small><strong class="px">${esc(r.show)}</strong><i style="--w:${100 * r.fill}%;--c:${[r.color].flat().map((c, i, all) => `${c} 0 ${(100 * (i + 1)) / all.length}%`)}"></i></li>`).join("")
-    || '<li class="empty">Nothing here yet.</li>';
+  $(`#${id} .list`).innerHTML = rows.map((r, i) => {
+    const cls = i === 0 ? (r.note ? "lead has-note" : "lead") : "";
+    const rank = i === 0 ? "" : `<span class="rank px">${i + 1}</span>`;
+    const note = r.note ? `<small>${esc(r.note)}</small>` : "";
+    return `<li${cls ? ` class="${cls}"` : ""} style="--i:${i}">${rank}<span class="mark">${r.mark}</span><span class="name">${esc(r.name)}</span>${note}<strong class="px">${esc(r.show)}</strong><i style="--w:${100 * r.fill}%;--c:${[r.color].flat().map((c, j, all) => `${c} 0 ${(100 * (j + 1)) / all.length}%`)}"></i></li>`;
+  }).join("") || '<li class="empty">Nothing here yet.</li>';
 }
 const FACTS: [Metric, string, (n: number) => string][] = [
   ["prompts", "Prompts", compact],
@@ -133,7 +168,7 @@ function show(d: Board) {
   $("#legend").innerHTML = [...led].sort((a, b) => b[1] - a[1])
     .map(([id, n]) => `<span><i style="background:${tint(id)}"></i>${logo(id, 16)}${esc(name(id))} <small>${n}</small></span>`).join("");
   canvas.setAttribute("aria-label", "Leading agent by country. " + places.map((id) => `${countryName(id)}: ${name(winners[id])}`).join(", "));
-  map();
+  revealMap();
 
   list("agents", d.agents.slice(0, 7).map((a) => ({
     mark: logo(a.id, 24), name: name(a.id), note: a.total ? compact(a.total) + " tokens" : "", ...share(a.people), color: tint(a.id),
@@ -142,7 +177,7 @@ function show(d: Board) {
   const mean = d.averages;
   $("#tokens").textContent = mean.tokens ? compact(mean.tokens) : "—";
   $("#median").textContent = d.medianTokens ? `Half of people used less than ${compact(d.medianTokens)}.` : "";
-  $("#facts").innerHTML = FACTS.map(([m, label, format]) => `<div><dt>${label}</dt><dd class="px">${mean[m] === undefined ? "—" : format(mean[m])}</dd></div>`).join("");
+  $("#facts").innerHTML = FACTS.map(([m, label, format], i) => `<div style="--i:${i}"><dt>${label}</dt><dd class="px">${mean[m] === undefined ? "—" : format(mean[m])}</dd></div>`).join("");
 
   const countries = d.countries.slice().sort((a, b) => b.total - a.total);
   list("countries", countries.slice(0, 10).map((x) => ({
@@ -154,6 +189,7 @@ function show(d: Board) {
   list("pairs", d.pairs.slice(0, 10).map((p) => ({
     mark: logo(p.a, 24) + logo(p.b, 24), name: `${name(p.a)} + ${name(p.b)}`, ...share(p.people), color: [tint(p.a), tint(p.b)],
   })));
+  $("main").classList.add("loaded");
 }
 
 map();
