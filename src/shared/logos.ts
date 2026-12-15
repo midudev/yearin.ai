@@ -22,6 +22,7 @@ const AGENT: Record<string, string> = {
   goose: "goose",
   cline: "cline",
   roo: "roocode",
+  vibe: "mistral",
 };
 
 const MAKERS: [RegExp, string, string][] = [

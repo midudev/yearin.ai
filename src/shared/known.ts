@@ -2,7 +2,7 @@
 export const PUBLIC_AGENTS = new Map(Object.entries({
   claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", gemini: "Gemini CLI", opencode: "OpenCode",
   copilot: "Copilot CLI", cursor: "Grok Build", junie: "Junie", grok: "Grok", amp: "Amp", droid: "Droid", qwen: "Qwen Code",
-  kimi: "Kimi Code", pi: "Pi", goose: "Goose", cline: "Cline", roo: "Roo Code", kilo: "Kilo Code", "kilo-ext": "Kilo Code", openclaw: "OpenClaw",
+  kimi: "Kimi Code", pi: "Pi", goose: "Goose", cline: "Cline", roo: "Roo Code", kilo: "Kilo Code", "kilo-ext": "Kilo Code", openclaw: "OpenClaw", vibe: "Mistral Vibe",
 }));
 export const AGENT_IDS = [...PUBLIC_AGENTS.keys()];
 export const TOOL_FAMILIES = ["Shell", "Read", "Edit", "Write", "Search", "Web", "MCP", "Subagents", "Plan", "Skills"];
