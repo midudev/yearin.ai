@@ -82,6 +82,19 @@ test("all boards respect scope, eligibility, direction, ties, sample size and me
     expect((await api("api/v1/rankings?"+bad)).status).toBe(400);
 });
 
+test("the map names the leading agent of small countries, and nothing else about them",async()=>{
+  const {submit,board}=fixture();
+  const claude={agents:[{id:"claude",tokens:1e5}]};
+  await submit(1,claude,"AD");
+  await submit(2,claude,"XX"); // no country
+  for(let i=3;i<=5;i++) await submit(i,i===5?{}:claude,"UY");
+  for(let i=6;i<=35;i++) await submit(i,i%2?claude:{agents:[{id:"codex",tokens:9e5}]},"MX");
+  const main=await board();
+  expect(main.winners).toEqual({AD:"claude",UY:"claude",MX:"codex"}); // by people; MX is a tie, by tokens
+  expect(main.countries.map((c:any)=>c.id)).toEqual(["MX"]);
+  for(const id of ["AD","UY"]) expect(await board("country="+id)).toMatchObject({people:0,tokens:0,eligible:0,board:[],agents:[],pairs:[],titles:[]});
+});
+
 test("linking proves both keys, restricts visibility, and revokes in either direction",async()=>{
   const {submit,board,api,sqlite}=fixture();
   for(let i=1;i<=30;i++) await submit(i);

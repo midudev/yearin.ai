@@ -44,7 +44,7 @@ function map(hover="") {
     c.fillRect(x*MAP_CELL,y*MAP_CELL,MAP_CELL-1,MAP_CELL-1);
   }));
   const id = hover || country;
-  $("hint").textContent = id ? countryName(id)+" · "+(data?.winners[id] ? name(data.winners[id]) : "Waiting for more participants") : "Select a country on the map to explore its rankings.";
+  $("hint").textContent = id ? countryName(id)+" · "+(data?.winners[id] ? name(data.winners[id]) : "Waiting for participants") : "Select a country on the map to explore its rankings.";
 }
 function hit(e:MouseEvent) {
   const box=canvas.getBoundingClientRect();

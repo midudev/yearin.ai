@@ -98,8 +98,9 @@ export async function leaderboard(url: URL, { DB }: Env) {
     scoped(`SELECT ${val} AS v ${allowLink ? ",l.uuid" : ""} FROM ${source}
       ${allowLink ? "LEFT JOIN ranking_links l USING(rid)" : ""} WHERE ${scope} AND (${val})>0 ORDER BY v ${order} LIMIT 20`),
     DB.prepare(distribution(countrySql)).bind(year,...(agent ? [agent] : [])),
+    // the map: every country with a participant, but only the agent's name, so no MIN_GROUP here
     DB.prepare(`SELECT country AS id,name,count(*) AS people,sum(value) AS tokens FROM results JOIN parts USING(rid)
-      WHERE year=?1 AND country IS NOT NULL GROUP BY country,name HAVING count(*)>=${MIN_GROUP}
+      WHERE year=?1 AND country IS NOT NULL GROUP BY country,name
       ORDER BY people DESC,tokens DESC,name`).bind(year),
     scoped(distribution(`SELECT name AS id,value AS v FROM results r JOIN parts USING(rid) WHERE ${scope}`)),
     scoped(`SELECT a.name AS a,b.name AS b,count(*) AS people FROM results r JOIN parts a USING(rid)
