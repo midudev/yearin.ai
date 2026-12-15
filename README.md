@@ -12,7 +12,7 @@
 npx yearin.ai
 ```
 
-Requires Node.js 24+. Works with Claude Code, Codex, Grok Build (Cursor), Copilot CLI, Gemini CLI, Qwen Code, OpenCode, Kilo, Amp, Droid, Kimi Code, Pi, OpenClaw, Goose, Cline and Roo Code.
+Requires Node.js 24+. Works with Claude Code, Codex, Grok Build (Cursor), Copilot CLI, Gemini CLI, Qwen Code, OpenCode, Kilo, Amp, Droid, Kimi Code, Pi, OpenClaw, Goose, Cline, Roo Code and Mistral Vibe.
 
 > **Claude Code deletes transcripts after 30 days.** Raise `cleanupPeriodDays` in `~/.claude/settings.json` to keep the whole year.
 

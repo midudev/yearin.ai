@@ -157,7 +157,7 @@ export function projectKey(cwd: string | undefined | null) {
 export const projectName = (key: string) => basename(key) || key;
 
 /** Canonical tool families so stats read the same across agents. */
-const META_TOOLS = /^(report_intent|rename_session|think|wait|sleep|request_user_input\w*|ask_user\w*|askuserquestion|exitplanmode|enterplanmode|attempt_completion|toolsearch|tool_search|write_stdin|yield)$/;
+const META_TOOLS = /^(report_intent|rename_session|think|wait|sleep|request_user_input\w*|ask_user\w*|askuserquestion|exitplanmode|enterplanmode|attempt_completion|toolsearch|tool_search|search_tool_functions|write_stdin|yield)$/;
 const toolFamilyCache = new Map<string, string>();
 export function toolFamily(raw: string): string {
   const hit = toolFamilyCache.get(raw);
