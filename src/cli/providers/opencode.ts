@@ -19,6 +19,7 @@ interface Msg {
 }
 
 function handle(agent: string, c: Collector, msgs: Msg[], parts: Map<string, any[]>, sessions: Map<string, any>) {
+  const edited = new Set<string>();
   for (const m of msgs) {
     const d = m.data;
     if (!d) continue;
@@ -32,17 +33,21 @@ function handle(agent: string, c: Collector, msgs: Msg[], parts: Map<string, any
       const tk = d.tokens || {};
       const usage = { input: tk.input || 0, output: (tk.output || 0) + (tk.reasoning || 0), cacheRead: tk.cache?.read || 0, cacheWrite: tk.cache?.write || 0, reasoning: tk.reasoning || 0 };
       if (usage.input + usage.output + usage.cacheRead + usage.cacheWrite > 0) c.usage(agent, d.modelID || d.model?.id || d.model || "", t, usage, { session: m.session, project, cost: d.cost });
+      const { added, removed } = c.d.lines;
       for (const p of own) {
         if (p.type === "tool") c.tool(agent, p.tool ?? p.name, p.state?.time?.start ?? p.time?.created ?? t, p.state?.input);
         else if (p.type === "text" && typeof p.text === "string") c.assistantText(p.text, t);
       }
+      if (c.d.lines.added !== added || c.d.lines.removed !== removed) edited.add(m.session);
       if (d.error?.name === "MessageAbortedError" || d.error?.type === "aborted") c.interrupt(t);
     } else if (role === "user") {
       const text = typeof d.text === "string" ? d.text : own.filter((p) => p.type === "text" && !p.synthetic && typeof p.text === "string").map((p) => p.text).join("\n");
       if (text) c.prompt(agent, t, text, { session: m.session, project });
     }
   }
-  for (const [, s] of sessions) {
+  // the session's summary covers the same lines as its edits: it only counts when there are none
+  for (const [id, s] of sessions) {
+    if (edited.has(id)) continue;
     const t = s.time_updated ?? s.time?.updated ?? s.time_created ?? s.time?.created;
     if (t && c.in(t)) c.lines(s.summary_additions ?? s.summary?.additions ?? 0, s.summary_deletions ?? s.summary?.deletions ?? 0);
   }

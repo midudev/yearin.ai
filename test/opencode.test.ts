@@ -98,7 +98,7 @@ test("OpenCode 2: counts the new tables, not the snapshot left in the old ones",
   expect(d.tools).toEqual({ Edit: 2 });
   expect(d.languages).toEqual({ CSS: 2 });
   expect(d.words.interrupts).toBe(1);
-  expect(d.lines).toEqual({ added: 16, removed: 6 }); // per session, its summary and the edit
+  expect(d.lines).toEqual({ added: 2, removed: 2 }); // the edits, not the summaries that repeat them
   expect(Object.keys(d.sessions).sort()).toEqual(["opencode:a", "opencode:b"]);
 });
 
@@ -110,5 +110,24 @@ test("OpenCode 2: sessions it hasn't copied yet come from the old tables", async
   });
   expect(totalTokens(d.agents.opencode.usage)).toBe(1730);
   expect(d.agents.opencode).toMatchObject({ prompts: 2, messages: 2, toolCalls: 2 });
-  expect(d.lines).toEqual({ added: 16, removed: 6 });
+  expect(d.lines).toEqual({ added: 2, removed: 2 });
+});
+
+test("counts the lines and files of apply_patch", async () => {
+  const patchText = "*** Begin Patch\n*** Add File: src/a.ts\n+one\n+two\n*** Update File: src/b.css\n@@\n-old\n+new\n same\n*** End Patch";
+  const state = { status: "completed", time: { start: at }, input: { patchText } };
+  const d = await read(V2, (insert) => {
+    legacy(insert, "old", 500);
+    insert("part", { message_id: "old-answer", session_id: "old", data: JSON.stringify({ type: "tool", tool: "apply_patch", state }) });
+    current(insert, "a", 1000, false);
+    insert("session_part", { message_id: "a-answer", session_id: "a", ordinal: 1, type: "tool", data: JSON.stringify({ type: "tool", name: "apply_patch", time, state }) });
+  });
+  expect(d.tools).toEqual({ Edit: 4 });
+  expect(d.lines).toEqual({ added: 8, removed: 4 }); // per session, the patch (3, 1) and the edit (1, 1)
+  expect(d.languages).toEqual({ TypeScript: 2, CSS: 4 });
+});
+
+test("a session without edits counts the lines of its summary", async () => {
+  const d = await read(V1, (insert) => insert("session", { id: "a", directory: "/code/a", summary_additions: 7, summary_deletions: 2 }));
+  expect(d.lines).toEqual({ added: 7, removed: 2 });
 });

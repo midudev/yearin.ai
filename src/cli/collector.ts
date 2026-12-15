@@ -451,8 +451,9 @@ export class Collector {
     const file = input.file_path ?? input.filePath ?? input.path ?? input.Path ?? input.target_file ?? input.file ?? input.notebook_path;
     if (fam === "Edit" || fam === "Write") {
       if (typeof file === "string") this.lang(file);
-      if (typeof input.patch === "string" || typeof input.input === "string" || typeof input.diff === "string") {
-        const [a, r, files] = patchLines(input.patch ?? input.input ?? input.diff);
+      const patch = [input.patch, input.patchText, input.input, input.diff].find((p) => typeof p === "string");
+      if (patch !== undefined) {
+        const [a, r, files] = patchLines(patch);
         this.lines(a, r, ts);
         if (typeof file !== "string") for (const f of files) this.lang(f);
       } else if (Array.isArray(input.edits)) {
