@@ -222,11 +222,10 @@ export async function buildSite(o: { out?: string; site?: string; minify?: boole
   if (!site) html = html.replace(/\s*<link rel="canonical"[^>]*>|\s*<meta property="og:url"[^>]*>/g, "");
   if (o.inject) html = html.replace("</body>", () => `${o.inject}\n  </body>`);
   writeFileSync(join(out, "index.html"), inline(html, "site.css", css));
-  // fixed options and the map's size go in the HTML, so nothing changes size when the script runs
+  // the year and the map's size go in the HTML, so nothing changes size when the script runs
   const ro = await import(`../site/rankings-options.ts?v=${Date.now()}`);
-  let rankings = readFileSync(join(root, "site/rankings.html"), "utf8").replace("rankings.js", entry("rankings"))
-    .replace("<!--YEARS-->", () => ro.yearOptions()).replace("<!--METRICS-->", () => ro.metricOptions()).replace("<!--AGENTS-->", () => ro.agentOptions())
-    .replace("%MAP_WIDTH%", String(ro.MAP_WIDTH)).replace("%MAP_HEIGHT%", String(ro.MAP_HEIGHT));
+  let rankings = readFileSync(join(root, "site/rankings.html"), "utf8").replaceAll("%REPO_URL%", repo).replace("rankings.js", entry("rankings"))
+    .replaceAll("%YEAR%", String(ro.recapYear())).replace("%MAP_WIDTH%", String(ro.MAP_WIDTH)).replace("%MAP_HEIGHT%", String(ro.MAP_HEIGHT));
   if (o.inject) rankings = rankings.replace("</body>", () => o.inject + "</body>");
   writeFileSync(join(out,"rankings.html"), inline(rankings,"rankings.css",readCSS("rankings.css")));
   let privacy = readFileSync(join(root, "site/privacy.html"), "utf8").replaceAll("%SITE_URL%", site).replaceAll("%REPO_URL%", repo);

@@ -72,12 +72,12 @@ export function personal(row: Row, local?: Row, country?: string|null): Global {
 }
 
 // Calculate both middle values for even groups. Suppress small cells independently.
-function distribution(sql: string) {
+function distribution(sql: string, min = MIN_GROUP) {
   return `WITH cells AS (${sql}), ordered AS (
     SELECT *,row_number() OVER (PARTITION BY id ORDER BY v) AS seq,count(*) OVER (PARTITION BY id) AS n FROM cells WHERE v IS NOT NULL)
     SELECT id,count(*) AS people,sum(v) AS total,avg(v) AS mean,max(v) AS peak,
       avg(v) FILTER (WHERE seq BETWEEN (n+1)/2 AND (n+2)/2) AS median
-    FROM ordered GROUP BY id HAVING count(*)>=${MIN_GROUP} ORDER BY people DESC,id`;
+    FROM ordered GROUP BY id HAVING count(*)>=${min} ORDER BY people DESC,id`;
 }
 const tidy = (n: unknown) => Number(Number(n).toPrecision(4));
 export async function leaderboard(url: URL, { DB }: Env) {
@@ -90,15 +90,17 @@ export async function leaderboard(url: URL, { DB }: Env) {
   const scope = "r.year=?1" + (region ? " AND r.country=?2" : "");
   const scoped = (s: string) => DB.prepare(s).bind(year,...(region ? [region] : []));
   const allowLink = !region && linkable(m);
+  const byTokens = m === "tokens" && !agent;
   const countrySql = agent
     ? "SELECT country AS id,value AS v FROM results JOIN parts USING(rid) WHERE year=?1 AND country IS NOT NULL AND name=?2"
     : `SELECT country AS id,${val} AS v FROM ${source} WHERE year=?1 AND country IS NOT NULL`;
-  const [size, people, nations, leaders, agents, pairs, titles] = await DB.batch([
-    scoped(`SELECT count(*) AS n,count(${val}) AS eligible,sum(r.tokens) AS tokens FROM ${source} WHERE ${scope}`),
+  const [size, people, nations, leaders, agents, pairs, titles, means, spread] = await DB.batch([
+    scoped(`SELECT count(*) AS n,count(DISTINCT r.country) AS places,count(${val}) AS eligible,sum(r.tokens) AS tokens FROM ${source} WHERE ${scope}`),
     scoped(`SELECT ${val} AS v ${allowLink ? ",l.uuid" : ""} FROM ${source}
       ${allowLink ? "LEFT JOIN ranking_links l USING(rid)" : ""} WHERE ${scope} AND (${val})>0 ORDER BY v ${order} LIMIT 20`),
-    DB.prepare(distribution(countrySql)).bind(year,...(agent ? [agent] : [])),
-    // the map: every country with a participant, but only the agent's name, so no MIN_GROUP here
+    // every country shows its tokens; its other scores and those of one agent still need a group
+    DB.prepare(distribution(countrySql, byTokens ? 1 : MIN_GROUP)).bind(year,...(agent ? [agent] : [])),
+    // the map: every country, but only the agent's name, so no MIN_GROUP here
     DB.prepare(`SELECT country AS id,name,count(*) AS people,sum(value) AS tokens FROM results JOIN parts USING(rid)
       WHERE year=?1 AND country IS NOT NULL GROUP BY country,name
       ORDER BY people DESC,tokens DESC,name`).bind(year),
@@ -107,14 +109,20 @@ export async function leaderboard(url: URL, { DB }: Env) {
       JOIN parts b ON b.rid=r.rid AND a.name<b.name WHERE ${scope} GROUP BY a.name,b.name
       HAVING count(*)>=${MIN_GROUP} ORDER BY people DESC,a.name,b.name LIMIT 10`),
     scoped(`SELECT archetype AS id,count(*) AS people FROM results r WHERE ${scope} AND archetype IS NOT NULL
-      GROUP BY archetype HAVING count(*)>=${MIN_GROUP} ORDER BY people DESC`),
+      GROUP BY archetype HAVING count(*)>=${region ? MIN_GROUP : 1} ORDER BY people DESC,id`),
+    scoped(`SELECT ${metrics.map(x => `avg(${expression(x)}) AS ${x},count(${expression(x)}) AS ${x}_n`)} FROM ${source} WHERE ${scope}`),
+    scoped(distribution(`SELECT 'tokens' AS id,tokens AS v FROM results r WHERE ${scope}`)),
   ]);
-  const { n, eligible, tokens } = size.results![0] as Row;
+  const { n, places, eligible, tokens } = size.results![0] as Row;
   const winners = new Map<string,unknown>();
   for (const x of leaders.results!) if (!winners.has(String(x.id))) winners.set(String(x.id),x.name);
   const cells = (res: D1Result) => res.results!.map(x => ({
     id: x.id, people: x.people, total: tidy(x.total), mean: tidy(x.mean), peak: tidy(x.peak), median: tidy(x.median),
   }));
+  // countries with fewer than MIN_GROUP participants: two digits, and neither how many nor the peak or the median
+  const rough = (n: unknown) => Number(Number(n).toPrecision(2));
+  const countries = cells(nations).map(x => Number(x.people) >= MIN_GROUP ? x : { id:x.id, total:rough(x.total), mean:rough(x.mean) });
+  const mean = means.results![0] as Row;
   let position = 0;
   return Response.json({
     year, metric:m, people:n >= MIN_GROUP ? n : 0, tokens:n >= MIN_GROUP ? round3(tokens) : 0,
@@ -123,6 +131,8 @@ export async function leaderboard(url: URL, { DB }: Env) {
       if (!i || v !== people.results![i-1].v) position = i+1;
       return { position, value:tidy(v), ...(uuid ? { uuid } : {}) };
     }),
-    countries:cells(nations), winners:Object.fromEntries(winners), agents:cells(agents), pairs:pairs.results, titles:titles.results,
+    averages:Object.fromEntries(metrics.filter(x => mean[x+"_n"] >= MIN_GROUP).map(x => [x,tidy(mean[x])])),
+    medianTokens:tidy(spread.results![0]?.median ?? 0),
+    places:n >= MIN_GROUP ? places : 0, countries, winners:Object.fromEntries(winners), agents:cells(agents), pairs:pairs.results, titles:titles.results,
   }, { headers: { "cache-control": "no-store" } });
 }

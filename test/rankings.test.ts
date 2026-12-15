@@ -5,6 +5,8 @@ import { demoStats } from "../site/demo.ts";
 import { recapId } from "../src/shared/recap.ts";
 import { metrics, best, percentile } from "../src/shared/rankings.ts";
 import { payload } from "../src/cli/share.ts";
+import { FLAGS, flagAt, flagLine } from "../site/flags.ts";
+import { regions } from "../site/world.ts";
 import { Collector, merge } from "../src/cli/collector.ts";
 
 test("one prompt counts once for each habit, even after merging partial logs", () => {
@@ -66,12 +68,17 @@ test("all boards respect scope, eligibility, direction, ties, sample size and me
   expect(main.countries[0]).toMatchObject({people:30,median:15.5e6,mean:15.5e6,total:465e6,peak:30e6});
   expect(main.agents.find((a:any)=>a.id==="claude").median).toBe(1550000);
   expect(main.pairs).toEqual([{a:"claude",b:"codex",people:30}]);
+  expect(main.averages).toMatchObject({tokens:15.5e6,prompts:100,activeDays:10,streak:8,lines:100,agents:2,polite:15.5,rage:2,marathon:90});
+  expect(main.medianTokens).toBe(15.5e6);
   expect(main.winners).toEqual({ES:"codex"});
   expect((await board("agent=claude")).countries[0].median).toBe(1550000);
   expect((await board("metric=minimal")).board[0].value).toBeCloseTo(3.333,3);
   expect((await board("metric=polite")).countries[0].median).toBe(15.5);
   await submit(1,{prompts:99,activeDays:6});
   expect((await board("metric=polite")).board).toEqual([]);
+  // 29 people still qualify for the habits: too few for an average, and the rest keep theirs
+  expect(Object.keys((await board()).averages)).not.toContain("polite");
+  expect((await board()).averages.prompts).toBeCloseTo(99.97,2);
   expect((await board("metric=minimal")).countries).toEqual([]);
   expect((await board("metric=marathon")).board).toHaveLength(20);
   await submit(31,{},"FR");
@@ -82,7 +89,7 @@ test("all boards respect scope, eligibility, direction, ties, sample size and me
     expect((await api("api/v1/rankings?"+bad)).status).toBe(400);
 });
 
-test("the map names the leading agent of small countries, and nothing else about them",async()=>{
+test("small countries show their leading agent and tokens, and nothing else",async()=>{
   const {submit,board}=fixture();
   const claude={agents:[{id:"claude",tokens:1e5}]};
   await submit(1,claude,"AD");
@@ -91,8 +98,11 @@ test("the map names the leading agent of small countries, and nothing else about
   for(let i=6;i<=35;i++) await submit(i,i%2?claude:{agents:[{id:"codex",tokens:9e5}]},"MX");
   const main=await board();
   expect(main.winners).toEqual({AD:"claude",UY:"claude",MX:"codex"}); // by people; MX is a tie, by tokens
-  expect(main.countries.map((c:any)=>c.id)).toEqual(["MX"]);
-  for(const id of ["AD","UY"]) expect(await board("country="+id)).toMatchObject({people:0,tokens:0,eligible:0,board:[],agents:[],pairs:[],titles:[]});
+  expect(main.countries.map((c:any)=>c.id)).toEqual(["MX","UY","AD"]);
+  expect(main.countries[1]).toEqual({id:"UY",total:12e6,mean:4e6}); // not how many, the median nor the peak
+  for(const query of ["metric=cost","metric=rage","agent=claude"]) expect((await board(query)).countries.filter((c:any)=>c.id!=="MX")).toEqual([]);
+  expect(main.titles[0].people).toBe(35);
+  for(const id of ["AD","UY"]) expect(await board("country="+id)).toMatchObject({people:0,tokens:0,eligible:0,averages:{},medianTokens:0,board:[],agents:[],pairs:[],titles:[]});
 });
 
 test("linking proves both keys, restricts visibility, and revokes in either direction",async()=>{
@@ -129,4 +139,14 @@ test("linking proves both keys, restricts visibility, and revokes in either dire
   expect(sqlite.query("select count(*) n from ranking_links").get()).toEqual({n:0});
   expect(sqlite.query("select count(*) n from extras").get()).toEqual({n:29});
   expect(sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
+});
+
+test("every flag belongs to a country on the map and is a rectangle of known colors",()=>{
+  for(const [id,flag] of Object.entries(FLAGS)) {
+    expect(regions).toContain(id);
+    expect(new Set(flag.split("/").map(r=>r.length)).size).toBe(1);
+    expect(flag).toMatch(/^[rmoygbswk/]+$/);
+  }
+  expect(flagLine("ES")).toEqual([flagAt("ES",0,0),flagAt("ES",0,.4),flagAt("ES",0,.6),flagAt("ES",0,1)]);
+  expect(flagLine("MX")).toEqual([flagAt("MX",0,0),flagAt("MX",.5,0),flagAt("MX",1,0)]);
 });

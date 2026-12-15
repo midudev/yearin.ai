@@ -4,59 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI rankings · yearin.ai</title>
-  <meta name="description" content="Explore the coding agents people use around the world, compare countries and see how your AI habits rank.">
+  <meta name="description" content="See which coding agents lead in each country, the top AI personalities and how much AI the average person uses.">
   <link rel="icon" href="/favicon.svg">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="rankings.css" />
   <script type="module" src="rankings.js"></script>
 </head>
 <body>
-  <header><a href="/" class="px">yearin.ai</a><a href="/">Get your recap ↗</a></header>
+  <header class="nav">
+    <a class="brand" href="/" aria-label="yearin.ai, home"><span class="px word">yearin.ai</span></a>
+    <a class="button" href="/">Get your recap</a>
+  </header>
   <main>
-    <div class="heading">
-      <h1 class="px">AI rankings<span>.</span></h1>
-      <div class="filters">
-        <select aria-label="Year" id="year"><!--YEARS--></select>
-        <select aria-label="Country" id="region"><option value="">Worldwide</option></select>
-        <button id="sample" aria-pressed="false">Sample data</button>
-      </div>
-    </div>
-    <div id="status" role="status">Loading rankings…</div>
-    <div class="arena">
-      <section id="map">
-        <h2>Leading agent by country</h2>
-        <canvas width="%MAP_WIDTH%" height="%MAP_HEIGHT%" aria-label="World map by agent adoption. Use the country selector to explore the same data."></canvas>
-        <div id="legend"></div>
-        <div id="hint">Select a country on the map to explore its rankings.</div>
-      </section>
-      <section>
-        <h2>Agent battle</h2>
-        <nav id="view" aria-label="Agent metric">
-          <button data-key="people" aria-pressed="true">Users</button>
-          <button data-key="total">Tokens</button>
-          <button data-key="median">Median</button>
-          <button data-key="pairs">Pairs</button>
-        </nav>
-        <div id="battle"></div><small id="basis"></small>
-      </section>
-    </div>
-    <section class="boards">
-      <div class="heading">
-        <nav aria-label="Ranking type" id="tab">
-          <button data-key="people" aria-pressed="true">People</button>
-          <button data-key="countries">Countries</button>
-          <button data-key="titles">AI personality</button>
-        </nav>
-        <div class="filters">
-          <select aria-label="Ranking category" id="metric"><!--METRICS--></select>
-          <select aria-label="Agent in country comparison" id="agent" hidden><!--AGENTS--></select>
-          <select aria-label="Country comparison" id="order" hidden></select>
-        </div>
-      </div>
-      <p id="description"></p>
-      <div id="list"></div>
+    <h1 class="px">Our <span class="year">%YEAR%</span> in AI</h1>
+    <p id="status" role="status">Loading…</p>
+
+    <section id="map">
+      <h2 class="px">Leading agent by country</h2>
+      <canvas width="%MAP_WIDTH%" height="%MAP_HEIGHT%" role="img" aria-label="World map with the leading agent of each country"></canvas>
+      <div id="legend"></div>
+      <div id="hint"></div>
     </section>
-    <footer>Based on self-reported usage. Each group needs 30 participants, except on the map. <a href="/privacy">Privacy</a></footer>
+
+    <section id="agents">
+      <header><h2 class="px">Top agents</h2><small>share of people</small></header>
+      <ol class="list"></ol>
+    </section>
+
+    <section id="average">
+      <div>
+        <h2 class="px">The average person</h2>
+        <p class="big px" id="tokens">&nbsp;</p>
+        <p class="unit">tokens in <span class="year">%YEAR%</span></p>
+        <p class="note" id="median"></p>
+      </div>
+      <dl id="facts"></dl>
+    </section>
+
+    <section id="countries">
+      <header><h2 class="px">Top countries</h2><small>tokens</small></header>
+      <ol class="list"></ol>
+    </section>
+
+    <section id="titles">
+      <header><h2 class="px">AI personalities</h2><small>share of people</small></header>
+      <ol class="list"></ol>
+    </section>
+
+    <section id="pairs">
+      <header><h2 class="px">Used together</h2><small>share of people</small></header>
+      <ol class="list"></ol>
+    </section>
   </main>
+  <footer>
+    <p>Reported by people who ran <a class="px" href="/">npx yearin.ai</a> and chose to share. <a href="/privacy">Privacy</a></p>
+  </footer>
 </body>
 </html>
