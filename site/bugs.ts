@@ -23,6 +23,8 @@ export interface Launch {
   planet: HTMLCanvasElement;
   /** the planet's diameter in css px */
   size: number;
+  /** Pause the landing page once the game covers it, after the warp. */
+  setCovered: (covered: boolean) => void;
 }
 
 const W = 200, H = 240;
@@ -449,6 +451,7 @@ export async function play(pilot: Pilot, from?: Launch) {
     </div>
   </div>`;
   document.body.append(root);
+  from?.setCovered(true);
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const box = $(".bugs-box"), stage = $(".bugs-stage"), cv = $<HTMLCanvasElement>("canvas"), scr = $("[data-screen]");
   const $score = $("[data-score]"), $mult = $("[data-mult]"), $level = $("[data-level]"), $wave = $("[data-wave]"), $best = $("[data-best]"), $lives = $("[data-lives]");
@@ -457,7 +460,7 @@ export async function play(pilot: Pilot, from?: Launch) {
   const $toast = $("[data-toast]"), $mute = $<HTMLButtonElement>("[data-mute]");
   root.focus({ preventScroll: true });
 
-  const ctx = cv.getContext("2d")!;
+  const ctx = cv.getContext("2d", { alpha: false })!;
   const img = ctx.createImageData(W, H);
   const fb = new Uint32Array(img.data.buffer);
   let ox = 0, oy = 0;
@@ -2006,6 +2009,7 @@ export async function play(pilot: Pilot, from?: Launch) {
     music?.close();
     sfx.close();
     root.classList.add("out");
+    from?.setCovered(false);
     setTimeout(() => root.remove(), 160);
     document.documentElement.style.overflow = overflow;
     open = false;

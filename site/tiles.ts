@@ -308,12 +308,27 @@ export function startTiles() {
         });
   const game = () => import("./bugs.ts");
   let hot: (typeof tiles)[number] | undefined;
+  let covered = false;
+  const setCovered = (value: boolean) => {
+    covered = value;
+    if (covered) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      pointer = null;
+      hot?.el.classList.remove("hot");
+      hot = undefined;
+      hero.classList.remove("on-planet");
+    } else {
+      resume();
+    }
+  };
   hero.addEventListener("click", async (e) => {
     const tile = planetAt(e);
     if (!tile) return;
     const { play } = await game();
     const color = (PALETTES[tile.el.dataset.planet!] || PALETTES.violet)[4];
-    play({ name: tile.el.dataset.name || "Your agent", color, logo: logoSVG(tile.el) }, { tile: tile.el, planet: tile.planet!.cv, size: tile.el.offsetWidth });
+    play({ name: tile.el.dataset.name || "Your agent", color, logo: logoSVG(tile.el) },
+      { tile: tile.el, planet: tile.planet!.cv, size: tile.el.offsetWidth, setCovered });
   });
 
   let pointer: PointerEvent | null = null;
@@ -330,7 +345,7 @@ export function startTiles() {
     hot = h;
   };
   addEventListener("pointermove", (e: PointerEvent) => {
-    if (!visible) return;
+    if (!visible || covered) return;
     px = e.clientX / winW;
     py = e.clientY / winH;
     if (e.pointerType !== "mouse") return;
@@ -375,7 +390,7 @@ export function startTiles() {
     raf = visible && !document.hidden ? requestAnimationFrame(frame) : 0;
   };
   const resume = () => {
-    if (!raf && visible && !document.hidden && !reduce) {
+    if (!raf && visible && !covered && !document.hidden && !reduce) {
       last = performance.now();
       raf = requestAnimationFrame(frame);
     }
