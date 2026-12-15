@@ -5,7 +5,7 @@
 import { watch, existsSync, statSync, mkdtempSync } from "node:fs";
 import { join, extname, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
-import { buildSite, root } from "./build.ts";
+import { buildSite, DEFAULT_SITE, root } from "./build.ts";
 
 const out = mkdtempSync(join(tmpdir(), "yearin.ai-site-"));
 const port = Number(process.env.PORT) || 4173;
@@ -58,6 +58,12 @@ Bun.serve({
   idleTimeout: 0,
   fetch(req) {
     const url = new URL(req.url);
+    // Both the home page and /rankings read the public leaderboard.
+    if (req.method === "GET" && url.pathname === "/api/v1/rankings") {
+      const api = new URL(url.pathname, process.env.YEARIN_AI_API_URL || DEFAULT_SITE);
+      api.search = url.search;
+      return fetch(api).catch(() => new Response(null, { status: 503 }));
+    }
     if (url.pathname === "/__reload") {
       let ctrl: ReadableStreamDefaultController<string>;
       return new Response(

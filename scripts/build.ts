@@ -193,11 +193,11 @@ export async function buildSite(o: { out?: string; site?: string; minify?: boole
   const fonts = hashFonts(out);
   rewriteJS(out, fonts);
   await buildWeb({ out: join(out, "recap"), sharedFonts: fonts });
-  const readCSS = (name: string) => {
-    const raw = fonts(fontCSS() + readFileSync(join(root, "site", name), "utf8"));
+  const readCSS = (...names: string[]) => {
+    const raw = fonts(fontCSS() + names.map(name => readFileSync(join(root, "site", name), "utf8")).join("\n"));
     return o.minify === false ? raw : minCSS(raw);
   };
-  const css = readCSS("site.css");
+  const css = readCSS("ranking-lists.css", "site.css");
   const privacyCss = readCSS("privacy.css");
   // the pixel font draws the headline (the LCP) and weighs ~3.5 KB: it rides inside the HTML instead of costing a round trip
   const pixel = readdirSync(join(out, "fonts")).find((f) => f.startsWith("GeistPixel-Square."))!;
@@ -227,7 +227,7 @@ export async function buildSite(o: { out?: string; site?: string; minify?: boole
   let rankings = readFileSync(join(root, "site/rankings.html"), "utf8").replaceAll("%REPO_URL%", repo).replace("rankings.js", entry("rankings"))
     .replaceAll("%YEAR%", String(ro.recapYear())).replace("%MAP_WIDTH%", String(ro.MAP_WIDTH)).replace("%MAP_HEIGHT%", String(ro.MAP_HEIGHT));
   if (o.inject) rankings = rankings.replace("</body>", () => o.inject + "</body>");
-  writeFileSync(join(out,"rankings.html"), inline(rankings,"rankings.css",readCSS("rankings.css")));
+  writeFileSync(join(out,"rankings.html"), inline(rankings,"rankings.css",readCSS("ranking-lists.css", "rankings.css")));
   let privacy = readFileSync(join(root, "site/privacy.html"), "utf8").replaceAll("%SITE_URL%", site).replaceAll("%REPO_URL%", repo);
   if (!site) privacy = privacy.replace(/\s*<link rel="canonical"[^>]*>/, "");
   if (o.inject) privacy = privacy.replace("</body>", () => `${o.inject}\n  </body>`);

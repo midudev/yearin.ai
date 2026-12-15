@@ -268,6 +268,34 @@ h1 {
   font-size: 14px;
 }
 
+.rankings.preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding-bottom: 56px;
+}
+.preview:not(.loaded) .list {
+  min-height: calc(119px + 4 * var(--row));
+}
+.preview > a {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: var(--lime);
+  font-size: 16px;
+  text-underline-offset: 4px;
+  text-decoration: none;
+}
+.preview > a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .rankings.preview {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding-bottom: 36px;
+  }
+}
+
 .watch {
   border-top: 1px solid var(--line);
   padding: 88px 0 96px;

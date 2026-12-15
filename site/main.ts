@@ -182,6 +182,19 @@ const idle = (window as any).requestIdleCallback || ((f: () => void) => setTimeo
 idle(() => {
   import("./tiles.ts").then(({ startTiles }) => startTiles());
 });
+const preview = document.querySelector<HTMLElement>(".rankings.preview")!;
+whenNear(preview, async () => {
+  try {
+    const { fetchRankings, showTopLists } = await import("./ranking-lists.ts");
+    showTopLists(await fetchRankings(), 5, 5);
+  } catch {
+    for (const list of preview.querySelectorAll(".list")) {
+      list.innerHTML = '<li class="empty">Rankings unavailable. Try again later.</li>';
+    }
+  } finally {
+    preview.classList.add("loaded");
+  }
+});
 whenNear(canvas, start, 120);
 whenNear(document.querySelector(".band"), async () => {
   import("./reads.ts").then(({ startReads }) => startReads());
