@@ -6,6 +6,13 @@ import { agentMark, markHTML } from "../src/shared/logos.ts";
 import { buildHeatmap } from "../src/shared/heatmap.ts";
 import { pickArchetype, unlockedAchievements } from "../src/shared/archetypes.ts";
 import { priceOf, normModel } from "../src/cli/prices.ts";
+import pkg from "../package.json";
+
+test("the package has one command and its name has no dot", () => {
+  // Windows reads yearin.ai as a document with the .ai extension and opens it instead of running yearin.ai.cmd.
+  // With a single command, npx, pnpm dlx and bunx run it whatever it is called.
+  expect(Object.keys(pkg.bin)).toEqual(["yearin"]);
+});
 
 test("commandsOf ignores heredocs, quoted code and env assignments", () => {
   expect(commandsOf(`cd x && FOO=1 git status; python3 - <<'EOF'\nconst a = 1\nEOF\nnpx vitest run | head`)).toEqual(["git", "python3", "npx vitest"]);
