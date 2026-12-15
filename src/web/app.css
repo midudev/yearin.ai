@@ -322,6 +322,43 @@ main {
   margin: 6px 0 0;
 }
 
+/* the two share the row in proportion to their aspect ratios (flex-grow), so both previews are equally tall */
+.cards {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.card {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: 1px solid var(--line);
+}
+.card span {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+.card:hover,
+.card:focus-visible {
+  color: #fff;
+}
+.card:hover canvas,
+.card:focus-visible canvas {
+  outline-color: var(--accent);
+}
+
 /* ── stats column ─────────────────────────────────────────── */
 .hero h1 {
   font: 400 clamp(40px, 6vw, 72px) / 1 var(--pixel);

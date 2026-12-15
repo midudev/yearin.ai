@@ -49,13 +49,17 @@ function playerHTML(s: Stats, v: View, url: string) {
       ${s.projects[0] ? `<label class="check"><input type="checkbox" id="optProject" /> Show my top project (${esc(s.projects[0].name)})</label>` : ""}
       <div class="actions">
         <button class="btn" id="download"><span class="bar" id="bar"></span><em id="dlLabel">Download video</em></button>
-        <button class="btn ghost" id="image" title="Save the summary card as a PNG">Image</button>
         <button class="btn ghost" id="share" hidden>Share</button>
       </div>
       <p class="note" id="dlNote">1080×1920 MP4 with sound, rendered by your browser.</p>
+      <div class="cards">${cardHTML("vertical", 1080, 1440)}${cardHTML("horizontal", 1600, 900)}</div>
     </div>
   </section>`;
 }
+
+/** A shareable image (src/video/card.ts), previewed at its real proportions. Clicking it saves the PNG. */
+const cardHTML = (format: string, w: number, h: number) =>
+  `<button type="button" class="card" style="flex-grow:${w / h}" data-format="${format}" aria-label="Save the ${format} image, ${w}×${h} PNG"><canvas width="${w}" height="${h}"></canvas><span>↓ ${format === "vertical" ? "Vertical" : "Horizontal"}</span></button>`;
 
 function linkHTML(url: string, published: boolean) {
   const label = published ? "<span>Share this recap</span>" : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open public recap ↗</a>`;

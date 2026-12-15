@@ -71,10 +71,10 @@ const hash = (n: number) => {
 };
 
 // ── text ───────────────────────────────────────────────────────────────────────────
-function font(c: Ctx, kind: "pixel" | "sans", size: number, weight = 400) {
+export function font(c: Ctx, kind: "pixel" | "sans", size: number, weight = 400) {
   c.font = kind === "pixel" ? `${size}px ${PIXEL}` : `${weight} ${size}px ${SANS}`;
 }
-function fit(c: Ctx, text: string, kind: "pixel" | "sans", max: number, width: number, weight = 400) {
+export function fit(c: Ctx, text: string, kind: "pixel" | "sans", max: number, width: number, weight = 400) {
   let size = max;
   font(c, kind, size, weight);
   const w = c.measureText(text).width;
@@ -95,7 +95,7 @@ function rise(c: Ctx, text: string, x: number, y: number, p: number, o: { kind?:
   c.restore();
 }
 /** Keep an unusually long model ID legible even at the minimum type size. */
-function ellipsis(c: Ctx, text: string, width: number) {
+export function ellipsis(c: Ctx, text: string, width: number) {
   if (c.measureText(text).width <= width) return text;
   const chars = Array.from(text);
   let lo = 0, hi = chars.length;
@@ -358,7 +358,7 @@ function drawHeatmap(c: Ctx, cells: HeatCell[], x: number, y: number, cell: numb
 }
 
 /** the archetype's pixel icon, `size` px wide, pixels popping in from the top as `p` goes 0 → 1 */
-function drawIcon(c: Ctx, id: string, cx: number, cy: number, size: number, p: number, color = ACC, shadow = false) {
+export function drawIcon(c: Ctx, id: string, cx: number, cy: number, size: number, p: number, color = ACC, shadow = false) {
   if (p <= 0) return;
   const { w, h, px: dots } = iconPixels(id, color);
   const px = Math.max(2, Math.round(size / Math.max(w, h)));
@@ -390,7 +390,7 @@ async function loadMarks(list: (Mark | null)[]) {
     }),
   );
 }
-function drawMark(c: Ctx, m: Mark | null, x: number, y: number, size: number, p: number) {
+export function drawMark(c: Ctx, m: Mark | null, x: number, y: number, size: number, p: number) {
   if (!m || p <= 0) return;
   const e = outCubic(p);
   c.save();

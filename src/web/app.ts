@@ -3,7 +3,8 @@ import { recapHTML, ICON_MUTED, ICON_PAUSE, ICON_PLAY, ICON_SOUND } from "./html
 import type { Stats } from "../shared/types.ts";
 import { formatTime } from "../shared/format.ts";
 import { Player } from "../video/player.ts";
-import { loadAssets, archetypeAccent, W, H, type VideoOptions } from "../video/render.ts";
+import { loadAssets, archetypeAccent, type VideoOptions } from "../video/render.ts";
+import { drawCard, type CardFormat } from "../video/card.ts";
 import { DEFAULT_TRACK, TRACKS, type TrackId } from "../video/tracks.ts";
 
 declare global {
@@ -185,16 +186,18 @@ function setupPlayer(s: Stats, opts: VideoOptions) {
     share.hidden = true;
     $("#dlNote").textContent = `1080×1920 MP4${opts.music === "none" ? "" : " with sound"}, rendered by your browser.`;
     player.rebuild();
+    drawCards();
   };
   cost?.addEventListener("change", update);
   project?.addEventListener("change", update);
   for (const r of radios) r.addEventListener("change", update);
 
-  const file = (b: Blob, ext: string) => new File([b], `yearin.ai-${s.year}.${ext}`, { type: b.type });
-  const save = (b: Blob, ext: string) => {
+  const shareText = `My ${s.year} in AI. ${s.publicUrl || "https://yearin.ai"}`;
+  const file = (b: Blob, suffix: string) => new File([b], `yearin.ai-${s.year}${suffix}`, { type: b.type });
+  const save = (b: Blob, suffix: string) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(b);
-    a.download = `yearin.ai-${s.year}.${ext}`;
+    a.download = `yearin.ai-${s.year}${suffix}`;
     a.style.display = "none";
     document.body.append(a); // Firefox only downloads from a link that is in the page
     a.click();
@@ -204,7 +207,7 @@ function setupPlayer(s: Stats, opts: VideoOptions) {
   const dl = $<HTMLButtonElement>("#download");
   const share = $<HTMLButtonElement>("#share");
   dl.addEventListener("click", async () => {
-    if (blob) return save(blob, "mp4");
+    if (blob) return save(blob, ".mp4");
     const controls = [dl, cost, project, ...radios].filter((c) => !!c);
     for (const control of controls) control.disabled = true;
     if (player.playing) player.pause();
@@ -227,9 +230,9 @@ function setupPlayer(s: Stats, opts: VideoOptions) {
         made.audio === "opus" && "the sound is Opus, not AAC",
       ].filter(Boolean);
       if (gaps.length) $("#dlNote").textContent = `This browser can't do better: ${gaps.join(" and ")}. For a file every app plays, export it from Chrome or Edge.`;
-      save(blob, "mp4");
+      save(blob, ".mp4");
       console.info(`yearin.ai: exported in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
-      if (navigator.canShare?.({ files: [file(blob, "mp4")] })) share.hidden = false;
+      if (navigator.canShare?.({ files: [file(blob, ".mp4")] })) share.hidden = false;
     } catch (e: any) {
       label.textContent = e?.message?.slice(0, 60) || "Export failed";
     } finally {
@@ -237,15 +240,28 @@ function setupPlayer(s: Stats, opts: VideoOptions) {
       for (const control of controls) control.disabled = false;
     }
   });
-  share.addEventListener("click", () => blob && navigator.share({ files: [file(blob, "mp4")], text: `My ${s.year} in AI. ${s.publicUrl || "https://yearin.ai"}` }).catch(() => {}));
-  $("#image").addEventListener("click", () => {
-    const cv = document.createElement("canvas");
-    cv.width = W;
-    cv.height = H;
-    const summary = player.tl.scenes.find((x) => x.id === "summary");
-    player.tl.draw(cv.getContext("2d")!, summary ? summary.end - 0.2 : player.tl.duration - 0.2);
-    cv.toBlob((b) => b && save(b, "png"), "image/png");
-  });
+  share.addEventListener("click", () => blob && navigator.share({ files: [file(blob, ".mp4")], text: shareText }).catch(() => {}));
+  const cards = [...document.querySelectorAll<HTMLButtonElement>(".card")].map((button) => ({
+    button,
+    canvas: $<HTMLCanvasElement>("canvas", button),
+    format: button.dataset.format as CardFormat,
+  }));
+  const drawCards = () => {
+    for (const { canvas, format } of cards) drawCard(canvas.getContext("2d")!, s, opts, format);
+  };
+  drawCards();
+  // phones get the share sheet, which can also save to the photos; a mouse gets the file
+  const touch = matchMedia("(pointer: coarse)").matches;
+  for (const { button, canvas, format } of cards)
+    button.addEventListener("click", () =>
+      canvas.toBlob((b) => {
+        if (!b) return;
+        const suffix = `-${format}.png`;
+        const files = [file(b, suffix)];
+        if (touch && navigator.canShare?.({ files })) navigator.share({ files, text: shareText }).catch((e) => e?.name !== "AbortError" && save(b, suffix));
+        else save(b, suffix);
+      }, "image/png"),
+    );
 }
 
 boot();
