@@ -140,7 +140,7 @@ export const codex: Provider = {
       const isRollout = (n: string, path: string) => n.endsWith(".jsonl") || (n.endsWith(".jsonl.zst") && !exists(path.slice(0, -4)));
       for (const f of walk(join(r, dir), isRollout, from, 5)) {
         // noted here and not while parsing: workers can't report back to the main thread's notes
-        if (!canZstd && f.path.endsWith(".zst")) NOTES.add("Some Codex history is compressed and was left out: this runtime can't read zstd.");
+        if (!canZstd && f.path.endsWith(".zst")) NOTES.add(`Compressed Codex history was found but needs Node 22.15 or newer to read (you have ${process.version}).`);
         else tasks.push({ provider: "codex", path: f.path, size: f.size, mtime: f.mtime, group: "codex:" + f.path });
       }
     }
